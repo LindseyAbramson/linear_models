@@ -94,3 +94,281 @@ fit |>
     ##       <dbl>         <dbl> <dbl>     <dbl>     <dbl> <dbl>    <dbl>  <dbl>  <dbl>
     ## 1    0.0342        0.0341  182.      271. 6.73e-229     4 -202113. 4.04e5 4.04e5
     ## # ℹ 3 more variables: deviance <dbl>, df.residual <int>, nobs <int>
+
+## Diagnostics
+
+``` r
+modelr::add_residuals(nyc_airbnb, fit)
+```
+
+    ## # A tibble: 40,492 × 6
+    ##    price stars borough room_type       neighbourhood  resid
+    ##    <dbl> <dbl> <fct>   <fct>           <chr>          <dbl>
+    ##  1    99   5   Bronx   Private room    City Island     9.47
+    ##  2   200  NA   Bronx   Private room    City Island    NA   
+    ##  3   300  NA   Bronx   Entire home/apt City Island    NA   
+    ##  4   125   5   Bronx   Entire home/apt City Island    35.5 
+    ##  5    69   5   Bronx   Private room    City Island   -20.5 
+    ##  6   125   5   Bronx   Entire home/apt City Island    35.5 
+    ##  7    85   5   Bronx   Entire home/apt City Island    -4.53
+    ##  8    39   4.5 Bronx   Private room    Allerton      -34.5 
+    ##  9    95   5   Bronx   Entire home/apt Allerton        5.47
+    ## 10   125   4.5 Bronx   Entire home/apt Allerton       51.5 
+    ## # ℹ 40,482 more rows
+
+``` r
+modelr::add_predictions(nyc_airbnb, fit)
+```
+
+    ## # A tibble: 40,492 × 6
+    ##    price stars borough room_type       neighbourhood  pred
+    ##    <dbl> <dbl> <fct>   <fct>           <chr>         <dbl>
+    ##  1    99   5   Bronx   Private room    City Island    89.5
+    ##  2   200  NA   Bronx   Private room    City Island    NA  
+    ##  3   300  NA   Bronx   Entire home/apt City Island    NA  
+    ##  4   125   5   Bronx   Entire home/apt City Island    89.5
+    ##  5    69   5   Bronx   Private room    City Island    89.5
+    ##  6   125   5   Bronx   Entire home/apt City Island    89.5
+    ##  7    85   5   Bronx   Entire home/apt City Island    89.5
+    ##  8    39   4.5 Bronx   Private room    Allerton       73.5
+    ##  9    95   5   Bronx   Entire home/apt Allerton       89.5
+    ## 10   125   4.5 Bronx   Entire home/apt Allerton       73.5
+    ## # ℹ 40,482 more rows
+
+``` r
+nyc_airbnb |> 
+  modelr::add_residuals(fit) |> 
+  ggplot(aes(x = borough, y = resid)) + geom_violin()
+```
+
+    ## Warning: Removed 9962 rows containing non-finite outside the scale range
+    ## (`stat_ydensity()`).
+
+<img src="Linear_models_files/figure-gfm/unnamed-chunk-7-1.png" width="90%" />
+
+``` r
+nyc_airbnb |> 
+  modelr::add_residuals(fit) |> 
+  ggplot(aes(x = stars, y = resid)) + geom_point()
+```
+
+    ## Warning: Removed 9962 rows containing missing values or values outside the scale range
+    ## (`geom_point()`).
+
+<img src="Linear_models_files/figure-gfm/unnamed-chunk-8-1.png" width="90%" />
+
+## Hypothesis Testing
+
+``` r
+fit_null = lm(price ~ stars + borough, data = nyc_airbnb)
+fit_alt = lm(price ~ stars + borough + room_type, data = nyc_airbnb)
+
+anova(fit_null, fit_alt) |> 
+  broom::tidy()
+```
+
+    ## # A tibble: 2 × 7
+    ##   term                        df.residual    rss    df   sumsq statistic p.value
+    ##   <chr>                             <dbl>  <dbl> <dbl>   <dbl>     <dbl>   <dbl>
+    ## 1 price ~ stars + borough           30525 1.01e9    NA NA            NA       NA
+    ## 2 price ~ stars + borough + …       30523 9.21e8     2  8.42e7     1394.       0
+
+## Nesting Data
+
+``` r
+fit_interactions =
+  lm(price ~ stars * borough + room_type * borough, data = nyc_airbnb) 
+
+fit_interactions |>
+  broom::tidy()
+```
+
+    ## # A tibble: 16 × 5
+    ##    term                                  estimate std.error statistic  p.value
+    ##    <chr>                                    <dbl>     <dbl>     <dbl>    <dbl>
+    ##  1 (Intercept)                              95.7      19.2     4.99   6.13e- 7
+    ##  2 stars                                    27.1       3.96    6.84   8.20e-12
+    ##  3 boroughBrooklyn                         -26.1      25.1    -1.04   2.99e- 1
+    ##  4 boroughQueens                            -4.12     40.7    -0.101  9.19e- 1
+    ##  5 boroughBronx                             -5.63     77.8    -0.0723 9.42e- 1
+    ##  6 room_typePrivate room                  -124.        3.00  -41.5    0       
+    ##  7 room_typeShared room                   -154.        8.69  -17.7    1.42e-69
+    ##  8 stars:boroughBrooklyn                    -6.14      5.24   -1.17   2.41e- 1
+    ##  9 stars:boroughQueens                     -17.5       8.54   -2.04   4.09e- 2
+    ## 10 stars:boroughBronx                      -22.7      17.1    -1.33   1.85e- 1
+    ## 11 boroughBrooklyn:room_typePrivate room    32.0       4.33    7.39   1.55e-13
+    ## 12 boroughQueens:room_typePrivate room      54.9       7.46    7.37   1.81e-13
+    ## 13 boroughBronx:room_typePrivate room       71.3      18.0     3.96   7.54e- 5
+    ## 14 boroughBrooklyn:room_typeShared room     47.8      13.9     3.44   5.83e- 4
+    ## 15 boroughQueens:room_typeShared room       58.7      17.9     3.28   1.05e- 3
+    ## 16 boroughBronx:room_typeShared room        83.1      42.5     1.96   5.03e- 2
+
+Let’s just look at Brooklyn first.
+
+``` r
+nyc_airbnb |>
+  filter(borough == "Brooklyn") |>
+  lm(price~stars + room_type, data = _) |>
+  broom::tidy()
+```
+
+    ## # A tibble: 4 × 5
+    ##   term                  estimate std.error statistic   p.value
+    ##   <chr>                    <dbl>     <dbl>     <dbl>     <dbl>
+    ## 1 (Intercept)               69.6     14.0       4.96 7.27e-  7
+    ## 2 stars                     21.0      2.98      7.05 1.90e- 12
+    ## 3 room_typePrivate room    -92.2      2.72    -34.0  6.40e-242
+    ## 4 room_typeShared room    -106.       9.43    -11.2  4.15e- 29
+
+``` r
+nyc_airbnb |>
+  filter(borough == "Queens") |>
+  lm(price~stars + room_type, data = _) |>
+  broom::tidy()
+```
+
+    ## # A tibble: 4 × 5
+    ##   term                  estimate std.error statistic  p.value
+    ##   <chr>                    <dbl>     <dbl>     <dbl>    <dbl>
+    ## 1 (Intercept)              91.6      25.8       3.54 4.00e- 4
+    ## 2 stars                     9.65      5.45      1.77 7.65e- 2
+    ## 3 room_typePrivate room   -69.3       4.92    -14.1  1.48e-43
+    ## 4 room_typeShared room    -95.0      11.3      -8.43 5.52e-17
+
+``` r
+nyc_airbnb |>
+  filter(borough == "Bronx") |>
+  lm(price~stars + room_type, data = _) |>
+  broom::tidy()
+```
+
+    ## # A tibble: 4 × 5
+    ##   term                  estimate std.error statistic  p.value
+    ##   <chr>                    <dbl>     <dbl>     <dbl>    <dbl>
+    ## 1 (Intercept)              90.1      15.2       5.94 5.73e- 9
+    ## 2 stars                     4.45      3.35      1.33 1.85e- 1
+    ## 3 room_typePrivate room   -52.9       3.57    -14.8  6.21e-41
+    ## 4 room_typeShared room    -70.5       8.36     -8.44 4.16e-16
+
+``` r
+nyc_airbnb |>
+  filter(borough == "Manhattan") |>
+  lm(price~stars + room_type, data = _) |>
+  broom::tidy()
+```
+
+    ## # A tibble: 4 × 5
+    ##   term                  estimate std.error statistic   p.value
+    ##   <chr>                    <dbl>     <dbl>     <dbl>     <dbl>
+    ## 1 (Intercept)               95.7     22.2       4.31 1.62e-  5
+    ## 2 stars                     27.1      4.59      5.91 3.45e-  9
+    ## 3 room_typePrivate room   -124.       3.46    -35.8  9.40e-270
+    ## 4 room_typeShared room    -154.      10.1     -15.3  2.47e- 52
+
+Write a short function
+
+``` r
+lm_airbnb = function(df) {
+  
+  lm(price~stars + room_type, data=df)
+  
+}
+
+nyc_airbnb |>
+  filter(borough == "Queens") |>
+ lm_airbnb() |>
+  broom::tidy()
+```
+
+    ## # A tibble: 4 × 5
+    ##   term                  estimate std.error statistic  p.value
+    ##   <chr>                    <dbl>     <dbl>     <dbl>    <dbl>
+    ## 1 (Intercept)              91.6      25.8       3.54 4.00e- 4
+    ## 2 stars                     9.65      5.45      1.77 7.65e- 2
+    ## 3 room_typePrivate room   -69.3       4.92    -14.1  1.48e-43
+    ## 4 room_typeShared room    -95.0      11.3      -8.43 5.52e-17
+
+Create a list of dataframes, and iterate to fit the model each time.
+
+``` r
+nested_lm_results =
+nyc_airbnb |>
+  nest(data= -borough) |>
+  mutate(
+    fits=map(data, lm_airbnb),
+    results = map(fits, broom::tidy)
+  ) |>
+  select(borough, results) |>
+  unnest(results)
+```
+
+Do some untidying
+
+``` r
+nested_lm_results |>
+  select(borough, term, estimate) |>
+  pivot_wider(
+    names_from = term,
+    values_from = estimate
+  )
+```
+
+    ## # A tibble: 4 × 5
+    ##   borough   `(Intercept)` stars `room_typePrivate room` `room_typeShared room`
+    ##   <fct>             <dbl> <dbl>                   <dbl>                  <dbl>
+    ## 1 Bronx              90.1  4.45                   -52.9                  -70.5
+    ## 2 Queens             91.6  9.65                   -69.3                  -95.0
+    ## 3 Brooklyn           69.6 21.0                    -92.2                 -106. 
+    ## 4 Manhattan          95.7 27.1                   -124.                  -154.
+
+Use an *anonymous* function instead of `lm_airbnb`
+
+``` r
+nested_lm_results =
+nyc_airbnb |> 
+  nest(data = -borough) |> 
+  mutate(
+    models = map(data, \(df) lm(price ~ stars + room_type, data = df)),
+    results = map(models, broom::tidy)) |> 
+  select(-data, -models) |> 
+  unnest(results)
+```
+
+Let’s do an even more extreme example!!
+
+``` r
+manhattan_analysis = 
+  nyc_airbnb |>
+  filter(
+    borough == "Manhattan"
+  ) |>
+  nest (data = -neighbourhood) |>
+  mutate(
+    fits = map(data, \(df) lm(price ~ stars + room_type, data = df)),
+    results = map(fits, broom::tidy)
+  ) |>
+  select(neighbourhood, results) |>
+  unnest(results)
+```
+
+Make a plot
+
+``` r
+manhattan_analysis |>
+  filter(term=="stars")
+```
+
+    ## # A tibble: 32 × 6
+    ##    neighbourhood      term  estimate std.error statistic p.value
+    ##    <chr>              <chr>    <dbl>     <dbl>     <dbl>   <dbl>
+    ##  1 Battery Park City  stars   74.0        74.2   0.997    0.327 
+    ##  2 Chinatown          stars  -27.8        13.0  -2.14     0.0334
+    ##  3 Chelsea            stars  -44.5        27.3  -1.63     0.104 
+    ##  4 Civic Center       stars   35.7        57.7   0.619    0.543 
+    ##  5 East Harlem        stars  -12.8        26.6  -0.481    0.631 
+    ##  6 East Village       stars    8.59       12.8   0.672    0.502 
+    ##  7 Financial District stars    8.03       19.4   0.414    0.679 
+    ##  8 Flatiron District  stars  103.        148.    0.699    0.487 
+    ##  9 Gramercy           stars  -11.2        33.6  -0.334    0.739 
+    ## 10 Greenwich Village  stars   -0.733      90.0  -0.00815  0.994 
+    ## # ℹ 22 more rows
