@@ -85,19 +85,19 @@ Try computing our RMSEs
 rmse(linear_mod, test_df)
 ```
 
-    ## [1] 0.1446275
+    ## [1] 0.1290616
 
 ``` r
 rmse(smooth_mod, test_df)
 ```
 
-    ## [1] 0.08208497
+    ## [1] 0.08303646
 
 ``` r
 rmse(wiggly_mod, test_df)
 ```
 
-    ## [1] 0.08360017
+    ## [1] 0.08405979
 
 Smooth_mod = 0.08 ie the better model, room mean squared error.
 
@@ -122,15 +122,15 @@ cv_df |> pull(train) |> nth(1)
     ##    range logratio    id
     ##    <dbl>    <dbl> <int>
     ##  1   390  -0.0504     1
-    ##  2   393  -0.0419     3
-    ##  3   397  -0.0284     6
-    ##  4   403  -0.0395    10
-    ##  5   406  -0.0604    12
-    ##  6   408  -0.0312    13
-    ##  7   409  -0.0382    14
-    ##  8   411  -0.0756    15
-    ##  9   412  -0.0500    16
-    ## 10   414  -0.0457    17
+    ##  2   391  -0.0601     2
+    ##  3   393  -0.0419     3
+    ##  4   396  -0.0599     5
+    ##  5   399  -0.0596     7
+    ##  6   400  -0.0399     8
+    ##  7   402  -0.0294     9
+    ##  8   403  -0.0395    10
+    ##  9   405  -0.0476    11
+    ## 10   408  -0.0312    13
     ## # ℹ 166 more rows
 
 Let’s fit linear models over and over.
@@ -193,3 +193,97 @@ cv_df |>
 ```
 
 <img src="Cross-Validation_files/figure-gfm/unnamed-chunk-13-1.png" width="90%" />
+
+## Child growth example
+
+``` r
+growth_df = 
+read_csv("data/nepalese_children.csv")
+```
+
+    ## Rows: 2705 Columns: 5
+    ## ── Column specification ────────────────────────────────────────────────────────
+    ## Delimiter: ","
+    ## dbl (5): age, sex, weight, height, armc
+    ## 
+    ## ℹ Use `spec()` to retrieve the full column specification for this data.
+    ## ℹ Specify the column types or set `show_col_types = FALSE` to quiet this message.
+
+Weight vs arm_c
+
+``` r
+growth_df |>
+  ggplot(aes(x=weight, y=armc)) +
+  geom_point()
+```
+
+<img src="Cross-Validation_files/figure-gfm/unnamed-chunk-15-1.png" width="90%" />
+
+Let’s show the models we might use.
+
+``` r
+growth_df =
+  growth_df |>
+  mutate(
+    weight_cp7 = (weight >7) * (weight -7)
+  )
+```
+
+Let’s fit three models
+
+``` r
+linear_mod = lm(armc ~ weight, growth_df)
+pwl_mod = lm(armc ~ weight +weight_cp7, growth_df)
+smooth_mod = mgcv::gam(armc ~ s(weight), data = growth_df)
+```
+
+``` r
+growth_df |>
+  add_predictions(smooth_mod) |>
+  ggplot(aes(x=weight, y = armc)) +
+  geom_point(alpha = 0.5) +
+  geom_line(aes(y=pred), color="red")
+```
+
+<img src="Cross-Validation_files/figure-gfm/unnamed-chunk-18-1.png" width="90%" />
+
+Now cross validate!
+
+``` r
+cv_df = 
+  crossv_mc(growth_df, n=100) |>
+  mutate(
+    train = map(train, as_tibble),
+    test = map(test, as_tibble)
+  )
+```
+
+``` r
+cv_df =
+  cv_df |>
+  mutate(
+    linear_mod = map(train, \(df) lm(armc ~ weight, data = df)),
+    pwl_mod = map(train, \(df) lm(armc ~ weight + weight_cp7, data=df)),
+    smooth_mod = map(train, \(df) mgcv::gam(armc ~ s(weight), data=df))) |> 
+  mutate(
+    rmse_linear = map2_dbl(linear_mod, test, \(mod, df) rmse(model = mod, data = df)),
+    rmse_pwl    = map2_dbl(pwl_mod, test, \(mod, df) rmse(model = mod, data = df)),
+    rmse_smooth = map2_dbl(smooth_mod, test, \(mod, df) rmse(model = mod, data = df)))
+```
+
+Create my boxplots!
+
+``` r
+cv_df |>
+  select(starts_with("rmse")) |>
+  pivot_longer(
+    everything(),
+    names_to = "model",
+    values_to = "rmse",
+    names_prefix = "rmse_"
+  ) |>
+  ggplot(aes(x=model, y=rmse)) +
+  geom_violin()
+```
+
+<img src="Cross-Validation_files/figure-gfm/unnamed-chunk-21-1.png" width="90%" />
